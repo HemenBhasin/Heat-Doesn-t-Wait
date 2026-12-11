@@ -33,3 +33,13 @@ pnpm-debug.log*
 .vscode/
 *.swp
 *.swo
+
+__pycache__/
+*.pyc
+*.tsbuildinfo
+
+# Local backups and temporary files
+HeatDoesn-tWait-main.zip
+HeatDoesn-tWait-main/
+__pycache__/
+*.pyc

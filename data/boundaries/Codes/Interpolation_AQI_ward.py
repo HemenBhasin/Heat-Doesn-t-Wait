@@ -1,6 +1,6 @@
 from io import StringIO
 from pathlib import Path
-import geopandas as gpd
+import geopandas as gpd  # pyright: ignore[reportMissingModuleSource]
 import numpy as np
 import pandas as pd
 import requests

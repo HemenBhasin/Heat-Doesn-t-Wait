@@ -24,7 +24,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { WardRecord, LayerId, RiskClass, GeoJSONFeature, WardGeoJSON } from '@/types/mapTypes';
-import { LAYERS_REGISTRY, LAYER_IDS } from '@/lib/layersRegistry';
+import { interpolateColor, LAYERS_REGISTRY, LAYER_IDS } from '@/lib/layersRegistry';
 import {
   loadWardGeoJSON,
   coordinatesToSvgPath,
@@ -35,7 +35,9 @@ import {
   SVG_WIDTH,
   SVG_HEIGHT,
 } from '@/lib/wardDataAdapter';
+import { downloadWardReport } from '@/lib/downloadWardReport';
 import { ScrollHeading } from '@/components/ui/ScrollHeading';
+import WardActionSummary from '@/components/WardActionSummary';
 
 interface ProjectedWard {
   record: WardRecord;
@@ -134,6 +136,17 @@ export default function CityEvidenceMap() {
       return { record, path, centroidProj };
     });
   }, [geoData]);
+
+  const temperatureRange = useMemo(() => {
+    const values = projectedWards
+      .map(({ record }) => record.avg_temperature_c)
+      .filter((value): value is number => value !== null && Number.isFinite(value));
+    if (values.length === 0) return null;
+
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    return { min, max: max === min ? min + 1 : max };
+  }, [projectedWards]);
 
   // Yamuna River path
   const yamunaPath = useMemo(() => getYamunaSvgPath(), []);
@@ -452,7 +465,15 @@ export default function CityEvidenceMap() {
                 <g className="wards-layer">
                   {projectedWards.map(({ record, path }) => {
                     const val = record[activeLayer.field] as number;
-                    const fillColor = activeLayer.getColor(val);
+                    const fillColor =
+                      activeLayerId === 'avg_temperature_c' && temperatureRange
+                        ? interpolateColor(
+                            val,
+                            temperatureRange.min,
+                            temperatureRange.max,
+                            activeLayer.gradientStops
+                          )
+                        : activeLayer.getColor(val);
                     const isMatchesFilter = matchesRiskClass(record.heat_risk_score, riskFilter);
                     const isHovered = hoveredWard?.ward_id === record.ward_id;
                     const isSelected = selectedWard?.ward_id === record.ward_id;
@@ -646,11 +667,20 @@ export default function CityEvidenceMap() {
               />
 
               <div className="legend-ticks">
-                {activeLayer.gradientStops.map((stop, i) => (
-                  <span key={i} className="legend-tick">
-                    {stop.label || ''}
-                  </span>
-                ))}
+                {activeLayer.gradientStops.map((stop, i) => {
+                  const label =
+                    activeLayerId === 'avg_temperature_c' && temperatureRange
+                      ? `${(
+                          temperatureRange.min +
+                          (temperatureRange.max - temperatureRange.min) * stop.stop
+                        ).toFixed(1)}°`
+                      : stop.label || '';
+                  return (
+                    <span key={i} className="legend-tick">
+                      {label}
+                    </span>
+                  );
+                })}
               </div>
 
               {/* Special Context Note for Humidity */}
@@ -746,7 +776,7 @@ export default function CityEvidenceMap() {
                   <Thermometer className="metric-icon" />
                   <div>
                     <span className="metric-label">TEMPERATURE</span>
-                    <strong className="metric-value">{selectedWard.avg_temperature_c.toFixed(1)}°C</strong>
+                    <strong className="metric-value">{LAYERS_REGISTRY.avg_temperature_c.formatValue(selectedWard.avg_temperature_c)}</strong>
                   </div>
                 </div>
 
@@ -839,14 +869,14 @@ export default function CityEvidenceMap() {
                 </div>
                 <p>
                   {selectedWard.green_cover_pct < 15
-                    ? `Lower greenery (${selectedWard.green_cover_pct.toFixed(1)}%) is observed alongside higher heat exposure (${selectedWard.avg_temperature_c.toFixed(1)}°C) in this evidence profile. `
+                    ? `Lower greenery (${selectedWard.green_cover_pct.toFixed(1)}%) is observed alongside higher heat exposure (${LAYERS_REGISTRY.avg_temperature_c.formatValue(selectedWard.avg_temperature_c)}) in this evidence profile. `
                     : `Moderate vegetative buffer (${selectedWard.green_cover_pct.toFixed(1)}%) correlates with measured surface conditions. `}
                   {selectedWard.built_up_pct > 75
                     ? `High built-up surface concentration (${selectedWard.built_up_pct.toFixed(1)}%) limits radiative nighttime cooling.`
                     : `Impervious land share stands at ${selectedWard.built_up_pct.toFixed(1)}%.`}
                 </p>
               </div>
-
+              <WardActionSummary wardId={selectedWard.ward_id} wardName={selectedWard.ward_name} />
               {/* Action Buttons */}
               <div className="drawer-actions">
                 <button
@@ -865,11 +895,13 @@ export default function CityEvidenceMap() {
                 <button
                   type="button"
                   className="nav-action w-full justify-center"
-                  onClick={() =>
-                    triggerAction(
-                      `Synthesized PDF dossier ready for download: Ward_${selectedWard.ward_id}_Report.pdf`
-                    )
-                  }
+                    onClick={() =>
+    downloadWardReport(selectedWard.ward_id, selectedWard.ward_name)
+      .then(() =>
+        triggerAction(`Report downloaded for ${selectedWard.ward_name} (Ward ${selectedWard.ward_id})`)
+      )
+      .catch((err: Error) => triggerAction(err.message))
+  }
                 >
                   <FileDown className="w-4 h-4 mr-2" />
                   <span>Download ward report</span>

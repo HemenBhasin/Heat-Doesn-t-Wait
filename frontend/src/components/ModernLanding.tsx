@@ -24,11 +24,7 @@ const evidence = [
 export default function ModernLanding() {
   return (
     <div className="heat-site">
-      {/* Visible, non-dismissible disclaimer banner */}
-      <div className="revision-banner" role="banner" aria-label="Prototype notice">
-        <span className="revision-banner-badge">Prototype</span>
-        <span>Synthetic data, boundaries under revision</span>
-      </div>
+     
 
       <header className="heat-nav">
         <a className="heat-brand" href="#top" aria-label="Heat Doesn't Wait home"><span className="heat-mark"><Thermometer /></span><span>HEAT DOESN&apos;T <b>WAIT</b></span></a>

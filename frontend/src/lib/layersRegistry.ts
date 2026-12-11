@@ -69,7 +69,7 @@ export const LAYERS_REGISTRY: Record<LayerId, LayerConfig> = {
     field: 'avg_temperature_c',
     unit: '°C',
     type: 'ward_choropleth',
-    description: 'Average ward-level temperature derived from thermal remote sensing and calibration.',
+    description: 'Ward-level temperature reading loaded from the backend CSV.',
     min: 35.4,
     max: 40.0,
     formatValue: (v) => (v !== null && v !== undefined && !isNaN(v) ? `${v.toFixed(1)}°C` : 'Insufficient data'),
@@ -88,10 +88,10 @@ export const LAYERS_REGISTRY: Record<LayerId, LayerConfig> = {
         { stop: 0.8, color: '#c93427' },
         { stop: 1.0, color: '#881216' },
       ]),
-    sourceLabel: 'Landsat 8/9 TIRS & In-Situ Calibration',
-    resolutionLabel: 'Ward aggregated (100m raw)',
-    yearLabel: '2026 Event Window',
-    dataStatus: 'MULTI-SOURCE DATASET · HARMONIZED WARD VALUES',
+    sourceLabel: 'Backend wards_aqi_temp.csv',
+    resolutionLabel: 'Ward-level CSV readings',
+    yearLabel: 'Latest CSV update',
+    dataStatus: 'CSV DATA · REFRESHED WHEN MAP LOADS',
   },
 
   pop_density: {

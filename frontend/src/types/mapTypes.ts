@@ -4,7 +4,7 @@ export interface WardRecord {
   population: number;
   area_km2: number;
   pop_density: number;
-  avg_temperature_c: number;
+  avg_temperature_c: number | null;
   AQI: number;
   green_cover_pct: number;
   tree_cover_pct: number;

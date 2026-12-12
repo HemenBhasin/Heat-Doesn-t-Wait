@@ -13,6 +13,16 @@ export const SVG_WIDTH = 800;
 export const SVG_HEIGHT = 840;
 export const SVG_PADDING = 30;
 
+interface WardTemperature {
+  ward_id: number;
+  ward_name: string;
+  temperature_c: number | null;
+}
+
+function wardNameKey(name: string): string {
+  return name.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 /**
  * Projects (lng, lat) coordinates to SVG space with latitude-aspect-ratio correction.
  */
@@ -119,14 +129,39 @@ export function getYamunaSvgPath(): string {
  * Fetch ward GeoJSON with synthetic fallback.
  */
 export async function loadWardGeoJSON(): Promise<WardGeoJSON> {
+  let geoJSON: WardGeoJSON;
   try {
     const res = await fetch('/data/delhi_250_wards.geojson');
     if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-    const data: WardGeoJSON = await res.json();
-    return data;
+    geoJSON = await res.json();
   } catch (err) {
     console.warn('Could not load /data/delhi_250_wards.geojson, trying JSON dataset fallback...', err);
-    return loadFallbackGeoJSON();
+    geoJSON = await loadFallbackGeoJSON();
+  }
+
+  try {
+    const res = await fetch('/api/wards/temperatures', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+    const data: { wards: WardTemperature[] } = await res.json();
+    const byName = new Map(data.wards.map((ward) => [wardNameKey(ward.ward_name), ward]));
+    const byId = new Map(data.wards.map((ward) => [ward.ward_id, ward]));
+
+    return {
+      ...geoJSON,
+      features: geoJSON.features.map((feature) => {
+        const record = feature.properties as WardRecord;
+        const reading = byName.get(wardNameKey(record.ward_name)) ?? byId.get(record.ward_id);
+        return reading
+          ? {
+              ...feature,
+              properties: { ...feature.properties, avg_temperature_c: reading.temperature_c },
+            }
+          : feature;
+      }),
+    };
+  } catch (err) {
+    console.warn('Could not load ward temperatures from the CSV backend; using GeoJSON values.', err);
+    return geoJSON;
   }
 }
 
